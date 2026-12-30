@@ -120,9 +120,9 @@ that list. A new country is one line of data.
 - **An edit cannot create a duplicate.** Changing a price to one another active duck of the same
   color and size already has returns `409`. The exercise defines merging for adding only, and
   silently combining two records from an edit form would surprise the user.
-- **Edits detect stale data.** Each duck has a `version`. A client that sends the one it loaded gets
-  `409` if the duck has changed since, so an edit cannot erase stock added in the meantime. Clients
-  may leave `version` out, and then the last write wins.
+- **Edits detect stale data.** Each duck has a `version`. The UI sends the one it loaded, and gets
+  `409` if the duck has changed since, so an edit cannot erase stock added in the meantime. API
+  clients may leave `version` out, and then the last write wins.
 - **Stock can be edited to 0**, which means out of stock.
 - **Deleted ducks do not take part in merging.** Adding the same duck again creates a new record.
 - **MySQL strict mode is set by the API on every connection.** On a lenient server, a merge above

@@ -119,6 +119,11 @@ label {
   margin-bottom: 1rem;
 }
 
+input[readonly] {
+  background: #f1f4f6;
+  color: var(--muted);
+}
+
 .dialog-actions {
   display: flex;
   justify-content: flex-end;

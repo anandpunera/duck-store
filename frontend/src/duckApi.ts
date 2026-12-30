@@ -29,4 +29,8 @@ export const duckApi = {
   list: (order: SortOrder) => request<Duck[]>(`?order=${order}`),
 
   add: (values: DuckFormValues) => request<{ duck: Duck; merged: boolean }>('', 'POST', values),
+
+  /** Sends the version the user was looking at, so the API can reject a stale edit. */
+  edit: ({ id, version }: Duck, { price, quantity }: DuckFormValues) =>
+    request<Duck>(`/${id}`, 'PATCH', { price, quantity, version }),
 };

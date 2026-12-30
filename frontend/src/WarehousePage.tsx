@@ -1,10 +1,11 @@
 import { useState } from 'react';
+import type { Duck } from '../../shared/catalog.ts';
 import { DuckForm } from './components/DuckForm.tsx';
 import { DuckTable } from './components/DuckTable.tsx';
 import { duckApi, type DuckFormValues, type SortOrder } from './duckApi.ts';
 import { useDucks } from './useDucks.ts';
 
-type OpenDialog = { kind: 'add' };
+type OpenDialog = { kind: 'add' } | { kind: 'edit'; duck: Duck };
 
 export function WarehousePage() {
   const [order, setOrder] = useState<SortOrder>('desc');
@@ -31,6 +32,12 @@ export function WarehousePage() {
         : `Created duck ${duck.id}.`;
     });
 
+  const edit = (duck: Duck, values: DuckFormValues) =>
+    run(async () => {
+      await duckApi.edit(duck, values);
+      return `Saved duck ${duck.id}.`;
+    });
+
   return (
     <main>
       <h1>Duck Warehouse</h1>
@@ -54,10 +61,18 @@ export function WarehousePage() {
           ducks={ducks}
           order={order}
           onToggleOrder={() => setOrder(order === 'asc' ? 'desc' : 'asc')}
+          onEdit={(duck) => setDialog({ kind: 'edit', duck })}
         />
       )}
 
       {dialog?.kind === 'add' && <DuckForm onSave={add} onClose={close} />}
+      {dialog?.kind === 'edit' && (
+        <DuckForm
+          duck={dialog.duck}
+          onSave={(values) => edit(dialog.duck, values)}
+          onClose={close}
+        />
+      )}
     </main>
   );
 }

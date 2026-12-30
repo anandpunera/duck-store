@@ -5,11 +5,12 @@ interface Props {
   ducks: Duck[];
   order: SortOrder;
   onToggleOrder: () => void;
+  onEdit: (duck: Duck) => void;
 }
 
 const usd = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2 });
 
-export function DuckTable({ ducks, order, onToggleOrder }: Props) {
+export function DuckTable({ ducks, order, onToggleOrder, onEdit }: Props) {
   return (
     <div className="table-scroll">
       <table>
@@ -24,6 +25,7 @@ export function DuckTable({ ducks, order, onToggleOrder }: Props) {
                 Quantity <span aria-hidden>{order === 'asc' ? '▲' : '▼'}</span>
               </button>
             </th>
+            <th>Actions</th>
           </tr>
         </thead>
         <tbody>
@@ -34,6 +36,16 @@ export function DuckTable({ ducks, order, onToggleOrder }: Props) {
               <td>{duck.size}</td>
               <td className="number">{usd.format(duck.price)} USD</td>
               <td className="number">{duck.quantity}</td>
+              <td>
+                <button
+                  type="button"
+                  className="link"
+                  aria-label={`Edit duck ${duck.id}`}
+                  onClick={() => onEdit(duck)}
+                >
+                  edit
+                </button>
+              </td>
             </tr>
           ))}
         </tbody>

@@ -77,3 +77,30 @@ it('adds a duck and says when it was merged', async () => {
     },
   ]);
 });
+
+it('edits only price and quantity, with color and size read-only', async () => {
+  render(<WarehousePage />);
+
+  await user.click(await screen.findByRole('button', { name: 'Edit duck 7' }));
+  expect(screen.getByLabelText<HTMLInputElement>('Color').readOnly).toBe(true);
+  expect(screen.getByLabelText<HTMLInputElement>('Size').readOnly).toBe(true);
+  await user.clear(screen.getByLabelText('Quantity'));
+  await user.type(screen.getByLabelText('Quantity'), '4');
+  await user.click(screen.getByRole('button', { name: 'Save changes' }));
+
+  await screen.findByText('Saved duck 7.');
+  expect(changesSent()).toEqual([
+    { url: '/api/ducks/7', method: 'PATCH', body: { price: 200, quantity: 4, version: 3 } },
+  ]);
+});
+
+it('keeps the form open and shows why a change was refused', async () => {
+  stubApi(409, { error: { code: 'DUCK_CHANGED', message: 'Changed by someone else' } });
+  render(<WarehousePage />);
+
+  await user.click(await screen.findByRole('button', { name: 'Edit duck 7' }));
+  await user.click(screen.getByRole('button', { name: 'Save changes' }));
+
+  expect(await screen.findByText('Changed by someone else')).toBeTruthy();
+  expect(screen.getByRole('dialog')).toBeTruthy();
+});
