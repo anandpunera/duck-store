@@ -29,11 +29,12 @@ database behaviour that a mock would hide.
 
 ## API
 
-| Method and path   | Body                                   | Success                               |
-| ----------------- | -------------------------------------- | ------------------------------------- |
-| `GET /api/health` | none                                   | `200` when the database answers       |
-| `GET /api/ducks`  | none; `?order=asc` or `desc` (default) | `200` active ducks sorted by quantity |
-| `POST /api/ducks` | `color`, `size`, `price`, `quantity`   | `201` created, or `200` merged        |
+| Method and path        | Body                                          | Success                               |
+| ---------------------- | --------------------------------------------- | ------------------------------------- |
+| `GET /api/health`      | none                                          | `200` when the database answers       |
+| `GET /api/ducks`       | none; `?order=asc` or `desc` (default)        | `200` active ducks sorted by quantity |
+| `POST /api/ducks`      | `color`, `size`, `price`, `quantity`          | `201` created, or `200` merged        |
+| `PATCH /api/ducks/:id` | `price` and/or `quantity`, optional `version` | `200` the updated duck                |
 
 ```bash
 curl -X POST localhost:3000/api/ducks -H 'Content-Type: application/json' \
@@ -41,7 +42,7 @@ curl -X POST localhost:3000/api/ducks -H 'Content-Type: application/json' \
 ```
 
 Errors look like `{ "error": { "code", "message", "details" } }`: `400` for an invalid request,
-`404` for something that does not exist, and `503` when the
+`404` for something that does not exist, `409` for a conflict with current data, and `503` when the
 database is unreachable.
 
 ## Structure
@@ -66,3 +67,10 @@ backend/src/shared/      database, errors
 - **Price** is `DECIMAL(10,2)` rather than a floating-point `Double`, because binary floats cannot
   hold most cent values. It is a plain number in JSON. More than two decimals is an error.
 - **Sorting** is highest quantity first by default.
+- **An edit cannot create a duplicate.** Changing a price to one another active duck of the same
+  color and size already has returns `409`. The exercise defines merging for adding only, and
+  silently combining two records from an edit form would surprise the user.
+- **Edits detect stale data.** Each duck has a `version`. A client that sends the one it loaded gets
+  `409` if the duck has changed since, so an edit cannot erase stock added in the meantime. Clients
+  may leave `version` out, and then the last write wins.
+- **Stock can be edited to 0**, which means out of stock.

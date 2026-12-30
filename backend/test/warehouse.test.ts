@@ -75,3 +75,62 @@ describe('listing ducks', () => {
     expect(await quantities('/api/ducks?order=asc')).toEqual([5, 20, 50]);
   });
 });
+
+describe('editing ducks', () => {
+  it('changes price and quantity', async () => {
+    const { id } = await add();
+    const response = await api.patch(`/api/ducks/${id}`).send({ price: 25.5, quantity: 0 });
+
+    expect(response.status).toBe(200);
+    expect(response.body).toMatchObject({
+      id,
+      color: 'Red',
+      size: 'Large',
+      price: 25.5,
+      quantity: 0,
+    });
+  });
+
+  it.each([{ color: 'Green' }, { size: 'Small' }])('rejects a change of %o', async (change) => {
+    const { id } = await add();
+    const response = await api.patch(`/api/ducks/${id}`).send({ quantity: 1, ...change });
+
+    expect(response.status).toBe(400);
+    expect((await storedDucks())[0]).toMatchObject({ color: 'Red', size: 'Large', quantity: 10 });
+  });
+
+  it('refuses a price that would duplicate another active duck', async () => {
+    await add({ price: 10 });
+    const { id } = await add({ price: 20 });
+    const response = await api.patch(`/api/ducks/${id}`).send({ price: 10 });
+
+    expect(response.status).toBe(409);
+    expect(response.body.error.code).toBe('DUCK_ALREADY_EXISTS');
+  });
+
+  it('does not overwrite stock that was added after the form was opened', async () => {
+    const opened = await add();
+    await add({ quantity: 5 });
+    const response = await api
+      .patch(`/api/ducks/${opened.id}`)
+      .send({ quantity: 9, version: opened.version });
+
+    expect(response.status).toBe(409);
+    expect(response.body.error).toMatchObject({
+      code: 'DUCK_CHANGED',
+      details: { current: { quantity: 15 } },
+    });
+    expect((await storedDucks())[0]).toMatchObject({ quantity: 15 });
+  });
+
+  it('lets only one of several simultaneous edits of the same version win', async () => {
+    const { id, version } = await add();
+    const responses = await Promise.all(
+      Array.from({ length: 10 }, (_, quantity) =>
+        api.patch(`/api/ducks/${id}`).send({ quantity, version }),
+      ),
+    );
+    expect(responses.filter(({ status }) => status === 200)).toHaveLength(1);
+    expect(responses.filter(({ status }) => status === 409)).toHaveLength(9);
+  });
+});

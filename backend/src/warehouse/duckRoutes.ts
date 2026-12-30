@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { listQuerySchema, newDuckSchema } from './duckSchemas.ts';
+import { duckChangesSchema, duckIdSchema, listQuerySchema, newDuckSchema } from './duckSchemas.ts';
 import type { DuckService } from './duckService.ts';
 
 export function duckRoutes(service: DuckService): Router {
@@ -13,6 +13,11 @@ export function duckRoutes(service: DuckService): Router {
   router.post('/', async (req, res) => {
     const result = await service.add(newDuckSchema.parse(req.body));
     res.status(result.merged ? 200 : 201).json(result);
+  });
+
+  router.patch('/:id', async (req, res) => {
+    const { id } = duckIdSchema.parse(req.params);
+    res.json(await service.edit(id, duckChangesSchema.parse(req.body)));
   });
 
   return router;

@@ -14,9 +14,28 @@ export const newDuckSchema = z.strictObject({
   quantity: z.int().min(1).max(MAX_STOCK),
 });
 
+/** Strict on purpose: sending color or size is an error, not something to ignore. */
+export const duckChangesSchema = z
+  .strictObject({
+    price: price.optional(),
+    quantity: z.int().min(0).max(MAX_STOCK).optional(),
+    version: z.int().positive().optional(),
+  })
+  .refine((changes) => changes.price !== undefined || changes.quantity !== undefined, {
+    message: 'Provide price, quantity, or both',
+  });
+
+export const duckIdSchema = z.object({
+  id: z
+    .string()
+    .regex(/^[1-9]\d{0,9}$/, 'Must be a positive integer')
+    .transform(Number),
+});
+
 export const listQuerySchema = z.object({
   order: z.enum(['asc', 'desc']).default('desc'),
 });
 
 export type NewDuck = z.infer<typeof newDuckSchema>;
+export type DuckChanges = z.infer<typeof duckChangesSchema>;
 export type SortOrder = z.infer<typeof listQuerySchema>['order'];

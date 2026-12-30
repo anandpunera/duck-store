@@ -1,7 +1,7 @@
 import type { Pool, PoolConnection, ResultSetHeader, RowDataPacket } from 'mysql2/promise';
 import type { Duck } from '../../../shared/catalog.ts';
 import { inTransaction } from '../shared/db.ts';
-import type { NewDuck, SortOrder } from './duckSchemas.ts';
+import type { DuckChanges, NewDuck, SortOrder } from './duckSchemas.ts';
 
 const SELECT_ACTIVE = `
   SELECT id, color, size, price, quantity, version FROM ducks WHERE deleted = FALSE`;
@@ -34,6 +34,10 @@ export class DuckRepository {
     return rows.map(toDuck);
   }
 
+  findById(id: number): Promise<Duck | undefined> {
+    return selectById(this.pool, id);
+  }
+
   /**
    * Creates the duck or merges its quantity into the matching active one. Both happen
    * in a single statement guarded by uq_active_duck. A SELECT followed by an INSERT
@@ -54,6 +58,19 @@ export class DuckRepository {
       if (!duck) throw new Error(`Duck ${result.insertId} vanished inside its own transaction`);
       // MySQL reports 1 affected row for an insert and 2 for an update.
       return { duck, merged: result.affectedRows > 1 };
+    });
+  }
+
+  /** Returns undefined when no active duck has this id (and version, if one was given). */
+  update(id: number, { price, quantity, version }: DuckChanges): Promise<Duck | undefined> {
+    return inTransaction(this.pool, async (connection) => {
+      const [result] = await connection.execute<ResultSetHeader>(
+        `UPDATE ducks
+         SET price = COALESCE(?, price), quantity = COALESCE(?, quantity), version = version + 1
+         WHERE id = ? AND deleted = FALSE AND version = COALESCE(?, version)`,
+        [price ?? null, quantity ?? null, id, version ?? null],
+      );
+      return result.affectedRows === 0 ? undefined : selectById(connection, id);
     });
   }
 }
