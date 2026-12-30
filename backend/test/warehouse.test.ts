@@ -1,7 +1,9 @@
+import type { RowDataPacket } from 'mysql2/promise';
 import { describe, expect, it } from 'vitest';
+import { MAX_STOCK } from '../../shared/catalog.ts';
 import { redLarge, useTestApp } from './testApp.ts';
 
-const { api, storedDucks } = useTestApp();
+const { api, pool, storedDucks } = useTestApp();
 
 const add = async (overrides = {}) =>
   (await api.post('/api/ducks').send({ ...redLarge, ...overrides })).body.duck;
@@ -51,6 +53,20 @@ describe('adding ducks', () => {
     const rows = await storedDucks();
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({ quantity: 100 });
+  });
+
+  it('makes MySQL strict on every connection, whatever the server default', async () => {
+    const [rows] = await pool.query<RowDataPacket[]>('SELECT @@SESSION.sql_mode AS mode');
+    expect(rows[0]?.mode).toContain('STRICT_ALL_TABLES');
+  });
+
+  it('refuses a merge that would overflow the stock column, leaving stock unchanged', async () => {
+    await add({ quantity: MAX_STOCK });
+    const response = await api.post('/api/ducks').send({ ...redLarge, quantity: 1 });
+
+    expect(response.status).toBe(409);
+    expect(response.body.error.code).toBe('STOCK_LIMIT_EXCEEDED');
+    expect((await storedDucks())[0]).toMatchObject({ quantity: MAX_STOCK });
   });
 
   it.each([

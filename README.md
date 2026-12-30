@@ -76,3 +76,5 @@ backend/src/shared/      database, errors
   may leave `version` out, and then the last write wins.
 - **Stock can be edited to 0**, which means out of stock.
 - **Deleted ducks do not take part in merging.** Adding the same duck again creates a new record.
+- **MySQL strict mode is set by the API on every connection.** On a lenient server, a merge above
+  the column limit would silently lose units; here it is always a `409`.

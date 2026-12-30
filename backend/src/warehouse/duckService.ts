@@ -1,4 +1,4 @@
-import type { Duck } from '../../../shared/catalog.ts';
+import { MAX_STOCK, type Duck } from '../../../shared/catalog.ts';
 import { mysqlErrorCode } from '../shared/db.ts';
 import { conflict, notFound } from '../shared/errors.ts';
 import type { DuckRepository } from './duckRepository.ts';
@@ -13,8 +13,13 @@ export class DuckService {
     return this.ducks.list(order);
   }
 
-  add(duck: NewDuck): Promise<{ duck: Duck; merged: boolean }> {
-    return this.ducks.addOrMerge(duck);
+  async add(duck: NewDuck): Promise<{ duck: Duck; merged: boolean }> {
+    try {
+      return await this.ducks.addOrMerge(duck);
+    } catch (error) {
+      if (mysqlErrorCode(error) !== 'ER_WARN_DATA_OUT_OF_RANGE') throw error;
+      throw conflict('STOCK_LIMIT_EXCEEDED', `Merged stock would exceed ${MAX_STOCK} units`);
+    }
   }
 
   async edit(id: number, changes: DuckChanges): Promise<Duck> {

@@ -5,8 +5,15 @@ import type { DbConfig } from '../config.ts';
 
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', '::1', 'localhost']);
 
+/**
+ * Applied to every connection, so correctness does not depend on server configuration.
+ * TRADITIONAL turns out-of-range values into errors; a lenient server would silently
+ * clamp them and lose stock.
+ */
+const SESSION_SETTINGS = `SET SESSION sql_mode = 'TRADITIONAL'`;
+
 export function createPool(db: DbConfig): Pool {
-  return mysql.createPool({
+  const pool = mysql.createPool({
     ...db,
     connectionLimit: 10,
     connectTimeout: 5_000,
@@ -14,6 +21,9 @@ export function createPool(db: DbConfig): Pool {
     // over the wire is only safe when the database is on this machine.
     allowPublicKeyRetrieval: LOOPBACK_HOSTS.has(db.host),
   });
+  // Runs before anything else on a new connection: mysql2 queues commands in order.
+  pool.on('connection', (connection) => void connection.query(SESSION_SETTINGS));
+  return pool;
 }
 
 export async function migrate(pool: Pool): Promise<void> {

@@ -21,6 +21,7 @@ export function useTestApp() {
 
   return {
     api: supertest(server),
+    pool,
     async storedDucks() {
       const [rows] = await pool.query<RowDataPacket[]>('SELECT * FROM ducks ORDER BY id');
       return rows;
