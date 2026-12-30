@@ -1,6 +1,8 @@
 # Duck Store
 
-A warehouse application for rubber ducks and an order-pricing API.
+A warehouse application for rubber ducks (React UI and REST API) and an order-pricing API.
+
+Stack: TypeScript, React (Vite), Express 5, MySQL 8.
 
 ## Run it
 
@@ -9,8 +11,10 @@ You need Node.js 22.12 or newer (an LTS release: 22 or 24) and Docker.
 ```bash
 docker compose up -d --wait   # MySQL 8.4 on port 3307
 npm install
-npm run dev                   # API on :3000
+npm run dev                   # API on :3000, UI on :5173
 ```
+
+Open <http://localhost:5173>. The API creates its table at startup.
 
 To use a MySQL server (8.0.19 or newer) you already have instead of Docker, run
 [`db/init.sql`](db/init.sql) on it as an administrator, then copy `backend/.env.example` to
@@ -86,7 +90,7 @@ database is unreachable or the record is locked by someone else for more than 3 
 ## Structure
 
 ```
-shared/catalog.ts        colors, sizes and limits
+shared/catalog.ts        colors, sizes and limits, used by the API and the UI
 backend/src/warehouse/   routes → service → repository (the only place with duck SQL)
 backend/src/store/       packaging.ts and pricing.ts are pure functions; orderService.ts joins them
 backend/src/shared/      database, errors, money
@@ -112,7 +116,7 @@ that list. A new country is one line of data.
 - **Quantity** must be at least 1 when adding.
 - **Price** is `DECIMAL(10,2)` rather than a floating-point `Double`, because binary floats cannot
   hold most cent values. It is a plain number in JSON. More than two decimals is an error.
-- **Sorting** is highest quantity first by default.
+- **Sorting** is highest quantity first by default. The column header reverses it.
 - **An edit cannot create a duplicate.** Changing a price to one another active duck of the same
   color and size already has returns `409`. The exercise defines merging for adding only, and
   silently combining two records from an edit form would surprise the user.
