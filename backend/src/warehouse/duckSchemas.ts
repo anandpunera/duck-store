@@ -14,4 +14,9 @@ export const newDuckSchema = z.strictObject({
   quantity: z.int().min(1).max(MAX_STOCK),
 });
 
+export const listQuerySchema = z.object({
+  order: z.enum(['asc', 'desc']).default('desc'),
+});
+
 export type NewDuck = z.infer<typeof newDuckSchema>;
+export type SortOrder = z.infer<typeof listQuerySchema>['order'];

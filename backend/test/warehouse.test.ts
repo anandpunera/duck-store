@@ -62,3 +62,16 @@ describe('adding ducks', () => {
     expect(await storedDucks()).toHaveLength(0);
   });
 });
+
+describe('listing ducks', () => {
+  it('sorts by quantity, highest first unless asked otherwise', async () => {
+    await add({ price: 1, quantity: 5 });
+    await add({ price: 2, quantity: 50 });
+    await add({ price: 3, quantity: 20 });
+    const quantities = async (path: string) =>
+      (await api.get(path)).body.map((duck: { quantity: number }) => duck.quantity);
+
+    expect(await quantities('/api/ducks')).toEqual([50, 20, 5]);
+    expect(await quantities('/api/ducks?order=asc')).toEqual([5, 20, 50]);
+  });
+});

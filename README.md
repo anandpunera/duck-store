@@ -29,10 +29,11 @@ database behaviour that a mock would hide.
 
 ## API
 
-| Method and path   | Body                                 | Success                         |
-| ----------------- | ------------------------------------ | ------------------------------- |
-| `GET /api/health` | none                                 | `200` when the database answers |
-| `POST /api/ducks` | `color`, `size`, `price`, `quantity` | `201` created, or `200` merged  |
+| Method and path   | Body                                   | Success                               |
+| ----------------- | -------------------------------------- | ------------------------------------- |
+| `GET /api/health` | none                                   | `200` when the database answers       |
+| `GET /api/ducks`  | none; `?order=asc` or `desc` (default) | `200` active ducks sorted by quantity |
+| `POST /api/ducks` | `color`, `size`, `price`, `quantity`   | `201` created, or `200` merged        |
 
 ```bash
 curl -X POST localhost:3000/api/ducks -H 'Content-Type: application/json' \
@@ -64,3 +65,4 @@ backend/src/shared/      database, errors
 - **Quantity** must be at least 1 when adding.
 - **Price** is `DECIMAL(10,2)` rather than a floating-point `Double`, because binary floats cannot
   hold most cent values. It is a plain number in JSON. More than two decimals is an error.
+- **Sorting** is highest quantity first by default.

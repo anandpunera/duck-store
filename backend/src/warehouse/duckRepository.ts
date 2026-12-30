@@ -1,7 +1,7 @@
 import type { Pool, PoolConnection, ResultSetHeader, RowDataPacket } from 'mysql2/promise';
 import type { Duck } from '../../../shared/catalog.ts';
 import { inTransaction } from '../shared/db.ts';
-import type { NewDuck } from './duckSchemas.ts';
+import type { NewDuck, SortOrder } from './duckSchemas.ts';
 
 const SELECT_ACTIVE = `
   SELECT id, color, size, price, quantity, version FROM ducks WHERE deleted = FALSE`;
@@ -25,6 +25,14 @@ async function selectById(db: Pool | PoolConnection, id: number): Promise<Duck |
 
 export class DuckRepository {
   constructor(private readonly pool: Pool) {}
+
+  async list(order: SortOrder): Promise<Duck[]> {
+    const direction = order === 'asc' ? 'ASC' : 'DESC';
+    const [rows] = await this.pool.query<DuckRow[]>(
+      `${SELECT_ACTIVE} ORDER BY quantity ${direction}, id ASC`,
+    );
+    return rows.map(toDuck);
+  }
 
   /**
    * Creates the duck or merges its quantity into the matching active one. Both happen
