@@ -29,10 +29,38 @@ database behaviour that a mock would hide.
 
 ## API
 
-| Method and path   | Body | Success                         |
-| ----------------- | ---- | ------------------------------- |
-| `GET /api/health` | none | `200` when the database answers |
+| Method and path   | Body                                 | Success                         |
+| ----------------- | ------------------------------------ | ------------------------------- |
+| `GET /api/health` | none                                 | `200` when the database answers |
+| `POST /api/ducks` | `color`, `size`, `price`, `quantity` | `201` created, or `200` merged  |
+
+```bash
+curl -X POST localhost:3000/api/ducks -H 'Content-Type: application/json' \
+  -d '{"color":"Red","size":"Large","price":19.99,"quantity":50}'
+```
 
 Errors look like `{ "error": { "code", "message", "details" } }`: `400` for an invalid request,
 `404` for something that does not exist, and `503` when the
 database is unreachable.
+
+## Structure
+
+```
+shared/catalog.ts        colors, sizes and limits
+backend/src/warehouse/   routes → service → repository (the only place with duck SQL)
+backend/src/shared/      database, errors
+```
+
+## Decisions
+
+### Warehouse
+
+- **The merge rule is enforced by the database.** A unique index covers color, size, price and
+  "active", and adding is a single `INSERT … ON DUPLICATE KEY UPDATE`. This holds for any number of
+  simultaneous requests or API processes. Transactions chosen as deadlock victims are retried.
+  One visible side effect: MySQL uses up an id on every merge, so ids are stable but have gaps.
+- **Adding is not idempotent.** Sending the same add twice adds the quantity twice, because that is
+  what merging means. A client that times out should check the listing before it tries again.
+- **Quantity** must be at least 1 when adding.
+- **Price** is `DECIMAL(10,2)` rather than a floating-point `Double`, because binary floats cannot
+  hold most cent values. It is a plain number in JSON. More than two decimals is an error.

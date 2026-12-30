@@ -1,8 +1,13 @@
 import express from 'express';
 import type { Pool } from 'mysql2/promise';
 import { errorHandler, unknownRoute } from './shared/http.ts';
+import { DuckRepository } from './warehouse/duckRepository.ts';
+import { duckRoutes } from './warehouse/duckRoutes.ts';
+import { DuckService } from './warehouse/duckService.ts';
 
 export function createApp(pool: Pool) {
+  const ducks = new DuckRepository(pool);
+
   const app = express();
   app.disable('x-powered-by');
   app.use(express.json({ limit: '10kb' }));
@@ -11,6 +16,7 @@ export function createApp(pool: Pool) {
     await pool.query('SELECT 1');
     res.json({ status: 'ok' });
   });
+  app.use('/api/ducks', duckRoutes(new DuckService(ducks)));
 
   app.use(unknownRoute);
   app.use(errorHandler);

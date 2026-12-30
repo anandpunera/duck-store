@@ -1,9 +1,14 @@
 import type { ErrorRequestHandler, RequestHandler } from 'express';
+import { ZodError } from 'zod';
 import { isDatabaseUnavailable } from './db.ts';
 import { AppError, notFound } from './errors.ts';
 
 function toAppError(error: unknown): AppError {
   if (error instanceof AppError) return error;
+  if (error instanceof ZodError) {
+    const details = error.issues.map(({ path, message }) => ({ field: path.join('.'), message }));
+    return new AppError(400, 'VALIDATION_ERROR', 'The request is not valid', details);
+  }
   if (isDatabaseUnavailable(error)) {
     return new AppError(
       503,
