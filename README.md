@@ -23,13 +23,16 @@ To use a MySQL server (8.0.19 or newer) you already have instead of Docker, run
 ## Test it
 
 ```bash
-npm test                # needs the database; uses duck_store_test, never duck_store
+npm test                    # everything
+npm run test:unit           # rules and UI; no database needed
+npm run test:integration    # the API against MySQL; uses duck_store_test, never duck_store
 npm run typecheck
 npm run format:check
 ```
 
-Backend tests run the real app against real MySQL, because the rules that matter most depend on
-database behaviour that a mock would hide.
+Unit tests cover the pure rules (packaging, pricing, validation), the retry logic and the UI.
+Integration tests run the real app against real MySQL, because merging, stale edits and locking
+depend on database behaviour that a mock would hide.
 [CI](.github/workflows/ci.yml) runs the same commands on every push to `main` and on pull requests.
 
 ## API

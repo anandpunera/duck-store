@@ -1,6 +1,6 @@
 import type { RowDataPacket } from 'mysql2/promise';
 import { describe, expect, it } from 'vitest';
-import { MAX_STOCK } from '../../shared/catalog.ts';
+import { MAX_STOCK } from '../../../shared/catalog.ts';
 import { redLarge, useTestApp } from './testApp.ts';
 
 const { api, pool, storedDucks } = useTestApp();

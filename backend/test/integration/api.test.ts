@@ -1,8 +1,8 @@
 import supertest from 'supertest';
 import { expect, it, vi } from 'vitest';
-import { createApp } from '../src/app.ts';
-import { config } from '../src/config.ts';
-import { createPool } from '../src/shared/db.ts';
+import { createApp } from '../../src/app.ts';
+import { config } from '../../src/config.ts';
+import { createPool } from '../../src/shared/db.ts';
 import { useTestApp } from './testApp.ts';
 
 const { api } = useTestApp();

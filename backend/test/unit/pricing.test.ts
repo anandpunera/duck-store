@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { priceOrder, type PricingInput } from '../src/store/pricing.ts';
+import { priceOrder, type PricingInput } from '../../src/store/pricing.ts';
 
 /** 10 units at 100.00 USD: a total cost of 1000.00, so 1% is 10.00. */
 const base: PricingInput = {

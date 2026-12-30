@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest';
-import { whenDatabaseIsUp } from '../src/shared/db.ts';
+import { whenDatabaseIsUp } from '../../src/shared/db.ts';
 
 const failure = (code: string) => Object.assign(new Error(code), { code });
 const quickly = { attempts: 3, delayMs: 1 };
