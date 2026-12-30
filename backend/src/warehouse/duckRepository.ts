@@ -1,5 +1,5 @@
 import type { Pool, PoolConnection, ResultSetHeader, RowDataPacket } from 'mysql2/promise';
-import type { Duck } from '../../../shared/catalog.ts';
+import type { Color, Duck, Size } from '../../../shared/catalog.ts';
 import { inTransaction } from '../shared/db.ts';
 import type { DuckChanges, NewDuck, SortOrder } from './duckSchemas.ts';
 
@@ -36,6 +36,15 @@ export class DuckRepository {
 
   findById(id: number): Promise<Duck | undefined> {
     return selectById(this.pool, id);
+  }
+
+  /** Active ducks of one color and size, cheapest first. */
+  async findByVariant(color: Color, size: Size): Promise<Duck[]> {
+    const [rows] = await this.pool.execute<DuckRow[]>(
+      `${SELECT_ACTIVE} AND color = ? AND size = ? ORDER BY price ASC`,
+      [color, size],
+    );
+    return rows.map(toDuck);
   }
 
   /**

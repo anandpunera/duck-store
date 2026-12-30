@@ -29,17 +29,54 @@ database behaviour that a mock would hide.
 
 ## API
 
-| Method and path         | Body                                          | Success                               |
-| ----------------------- | --------------------------------------------- | ------------------------------------- |
-| `GET /api/health`       | none                                          | `200` when the database answers       |
-| `GET /api/ducks`        | none; `?order=asc` or `desc` (default)        | `200` active ducks sorted by quantity |
-| `POST /api/ducks`       | `color`, `size`, `price`, `quantity`          | `201` created, or `200` merged        |
-| `PATCH /api/ducks/:id`  | `price` and/or `quantity`, optional `version` | `200` the updated duck                |
-| `DELETE /api/ducks/:id` | none                                          | `204`                                 |
+| Method and path         | Body                                                   | Success                               |
+| ----------------------- | ------------------------------------------------------ | ------------------------------------- |
+| `GET /api/health`       | none                                                   | `200` when the database answers       |
+| `GET /api/ducks`        | none; `?order=asc` or `desc` (default)                 | `200` active ducks sorted by quantity |
+| `POST /api/ducks`       | `color`, `size`, `price`, `quantity`                   | `201` created, or `200` merged        |
+| `PATCH /api/ducks/:id`  | `price` and/or `quantity`, optional `version`          | `200` the updated duck                |
+| `DELETE /api/ducks/:id` | none                                                   | `204`                                 |
+| `POST /api/orders`      | `color`, `size`, `quantity`, `country`, `shippingMode` | `200` packaging, breakdown and total  |
 
 ```bash
 curl -X POST localhost:3000/api/ducks -H 'Content-Type: application/json' \
   -d '{"color":"Red","size":"Large","price":19.99,"quantity":50}'
+
+curl -X POST localhost:3000/api/orders -H 'Content-Type: application/json' \
+  -d '{"color":"Red","size":"Large","quantity":10,"country":"USA","shippingMode":"Sea"}'
+```
+
+The second call returns:
+
+```json
+{
+  "packageType": "Wood",
+  "protectionTypes": ["MoistureAbsorbingBeads", "BubbleWrapBags"],
+  "unitPrice": 19.99,
+  "quantity": 10,
+  "totalCost": 199.9,
+  "breakdown": [
+    {
+      "code": "WOOD_PACKAGE",
+      "description": "5% increment for wood package",
+      "type": "increment",
+      "amount": 10
+    },
+    {
+      "code": "DESTINATION",
+      "description": "18% increment for destination USA",
+      "type": "increment",
+      "amount": 35.98
+    },
+    {
+      "code": "SEA_SHIPPING",
+      "description": "Flat charge for sea shipment",
+      "type": "increment",
+      "amount": 400
+    }
+  ],
+  "total": 645.88
+}
 ```
 
 Errors look like `{ "error": { "code", "message", "details" } }`: `400` for an invalid request,
@@ -51,8 +88,16 @@ database is unreachable or the record is locked by someone else for more than 3 
 ```
 shared/catalog.ts        colors, sizes and limits
 backend/src/warehouse/   routes → service → repository (the only place with duck SQL)
-backend/src/shared/      database, errors
+backend/src/store/       packaging.ts and pricing.ts are pure functions; orderService.ts joins them
+backend/src/shared/      database, errors, money
 ```
+
+The store depends on the warehouse through one method, `DuckCatalog.findByVariant`.
+
+**Packaging** uses the Strategy pattern: one protection strategy per shipping mode. **Pricing** is
+a list of independent rules, each returning the adjustments it contributes; the breakdown is their
+output and the total is its sum, so the two cannot disagree. A new kind of charge is a new rule in
+that list. A new country is one line of data.
 
 ## Decisions
 
@@ -78,3 +123,21 @@ backend/src/shared/      database, errors
 - **Deleted ducks do not take part in merging.** Adding the same duck again creates a new record.
 - **MySQL strict mode is set by the API on every connection.** On a lenient server, a merge above
   the column limit would silently lose units; here it is always a `409`.
+
+### Orders
+
+- **Which price applies:** the cheapest active record that has enough stock for the whole order. An
+  order is never split across prices, because the pricing rules assume one unit price.
+- **Not enough stock** returns `409` with the largest quantity that would work. An unavailable color
+  and size returns `404`.
+- **The endpoint prices an order; it does not reserve or reduce stock.** The exercise asks for
+  packaging and a total and mentions no stock change, so calling it twice is harmless.
+- **Every percentage applies to the total cost** (quantity × price), as the rules are worded, not to
+  a running total. The 20% discount therefore does not shrink the package or destination charge.
+- **"More than 100" and "exceeds 1000" are exclusive:** 100 and 1000 units do not qualify.
+- **Rounding:** amounts are integer cents, and each percentage line is rounded half up. The printed
+  lines always add up to the printed total.
+- **Country** is free text, ignoring case and surrounding spaces. `US`, `United States`,
+  `United States of America`, `BO` and `IN` are also recognised. Anything else pays the 15% rate, so
+  a misspelled country does too.
+- **Order quantity** is limited to 1,000,000, which keeps all arithmetic exact.

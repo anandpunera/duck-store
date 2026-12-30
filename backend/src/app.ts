@@ -1,6 +1,8 @@
 import express from 'express';
 import type { Pool } from 'mysql2/promise';
 import { errorHandler, unknownRoute } from './shared/http.ts';
+import { orderRoutes } from './store/orderRoutes.ts';
+import { OrderService } from './store/orderService.ts';
 import { DuckRepository } from './warehouse/duckRepository.ts';
 import { duckRoutes } from './warehouse/duckRoutes.ts';
 import { DuckService } from './warehouse/duckService.ts';
@@ -17,6 +19,7 @@ export function createApp(pool: Pool) {
     res.json({ status: 'ok' });
   });
   app.use('/api/ducks', duckRoutes(new DuckService(ducks)));
+  app.use('/api/orders', orderRoutes(new OrderService(ducks)));
 
   app.use(unknownRoute);
   app.use(errorHandler);
