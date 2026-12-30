@@ -32,6 +32,10 @@ export class DuckService {
     );
   }
 
+  async delete(id: number): Promise<void> {
+    if (!(await this.ducks.markDeleted(id))) throw duckNotFound(id);
+  }
+
   private async update(id: number, changes: DuckChanges): Promise<Duck | undefined> {
     try {
       return await this.ducks.update(id, changes);

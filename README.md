@@ -29,12 +29,13 @@ database behaviour that a mock would hide.
 
 ## API
 
-| Method and path        | Body                                          | Success                               |
-| ---------------------- | --------------------------------------------- | ------------------------------------- |
-| `GET /api/health`      | none                                          | `200` when the database answers       |
-| `GET /api/ducks`       | none; `?order=asc` or `desc` (default)        | `200` active ducks sorted by quantity |
-| `POST /api/ducks`      | `color`, `size`, `price`, `quantity`          | `201` created, or `200` merged        |
-| `PATCH /api/ducks/:id` | `price` and/or `quantity`, optional `version` | `200` the updated duck                |
+| Method and path         | Body                                          | Success                               |
+| ----------------------- | --------------------------------------------- | ------------------------------------- |
+| `GET /api/health`       | none                                          | `200` when the database answers       |
+| `GET /api/ducks`        | none; `?order=asc` or `desc` (default)        | `200` active ducks sorted by quantity |
+| `POST /api/ducks`       | `color`, `size`, `price`, `quantity`          | `201` created, or `200` merged        |
+| `PATCH /api/ducks/:id`  | `price` and/or `quantity`, optional `version` | `200` the updated duck                |
+| `DELETE /api/ducks/:id` | none                                          | `204`                                 |
 
 ```bash
 curl -X POST localhost:3000/api/ducks -H 'Content-Type: application/json' \
@@ -74,3 +75,4 @@ backend/src/shared/      database, errors
   `409` if the duck has changed since, so an edit cannot erase stock added in the meantime. Clients
   may leave `version` out, and then the last write wins.
 - **Stock can be edited to 0**, which means out of stock.
+- **Deleted ducks do not take part in merging.** Adding the same duck again creates a new record.

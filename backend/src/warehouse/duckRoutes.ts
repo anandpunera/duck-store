@@ -20,5 +20,11 @@ export function duckRoutes(service: DuckService): Router {
     res.json(await service.edit(id, duckChangesSchema.parse(req.body)));
   });
 
+  router.delete('/:id', async (req, res) => {
+    const { id } = duckIdSchema.parse(req.params);
+    await service.delete(id);
+    res.status(204).end();
+  });
+
   return router;
 }

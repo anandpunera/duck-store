@@ -73,4 +73,15 @@ export class DuckRepository {
       return result.affectedRows === 0 ? undefined : selectById(connection, id);
     });
   }
+
+  /** Returns false when no active duck has this id. */
+  markDeleted(id: number): Promise<boolean> {
+    return inTransaction(this.pool, async (connection) => {
+      const [result] = await connection.execute<ResultSetHeader>(
+        'UPDATE ducks SET deleted = TRUE, version = version + 1 WHERE id = ? AND deleted = FALSE',
+        [id],
+      );
+      return result.affectedRows === 1;
+    });
+  }
 }

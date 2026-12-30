@@ -32,6 +32,15 @@ describe('adding ducks', () => {
     },
   );
 
+  it('does not revive a deleted duck', async () => {
+    const deleted = await add();
+    await api.delete(`/api/ducks/${deleted.id}`);
+    const fresh = await add({ quantity: 3 });
+
+    expect(fresh.id).not.toBe(deleted.id);
+    expect(fresh.quantity).toBe(3);
+  });
+
   it('holds the merge rule under simultaneous requests', async () => {
     const responses = await Promise.all(
       Array.from({ length: 100 }, () => api.post('/api/ducks').send({ ...redLarge, quantity: 1 })),
@@ -132,5 +141,57 @@ describe('editing ducks', () => {
     );
     expect(responses.filter(({ status }) => status === 200)).toHaveLength(1);
     expect(responses.filter(({ status }) => status === 409)).toHaveLength(9);
+  });
+});
+
+describe('simultaneous adds, edits and deletes', () => {
+  it('never leave two active ducks with the same color, size and price', async () => {
+    const ids = await Promise.all([1, 2, 3].map(async (price) => (await add({ price })).id));
+
+    const responses = await Promise.all(
+      Array.from({ length: 90 }, (_, i) => {
+        const id = ids[i % 3];
+        const price = 1 + (i % 4);
+        if (i % 9 === 0) return api.delete(`/api/ducks/${id}`);
+        if (i % 2 === 0) return api.patch(`/api/ducks/${id}`).send({ price });
+        return api.post('/api/ducks').send({ ...redLarge, price });
+      }),
+    );
+
+    expect(responses.filter(({ status }) => status >= 500)).toHaveLength(0);
+    const activePrices = (await storedDucks())
+      .filter(({ deleted }) => !deleted)
+      .map(({ price }) => price);
+    expect(new Set(activePrices).size).toBe(activePrices.length);
+  });
+});
+
+describe('deleting ducks', () => {
+  it('hides the duck but keeps its record', async () => {
+    const { id } = await add();
+
+    expect((await api.delete(`/api/ducks/${id}`)).status).toBe(204);
+    expect((await api.get('/api/ducks')).body).toEqual([]);
+    expect(await storedDucks()).toMatchObject([{ id, deleted: 1, quantity: 10 }]);
+  });
+
+  it('allows the same duck to be added and deleted repeatedly', async () => {
+    for (let round = 0; round < 3; round++) {
+      const { id } = await add();
+      expect((await api.delete(`/api/ducks/${id}`)).status).toBe(204);
+    }
+    expect(await storedDucks()).toHaveLength(3);
+  });
+
+  it('treats a deleted duck as missing', async () => {
+    const { id } = await add();
+    await api.delete(`/api/ducks/${id}`);
+
+    expect((await api.delete(`/api/ducks/${id}`)).status).toBe(404);
+    expect((await api.patch(`/api/ducks/${id}`).send({ quantity: 1 })).status).toBe(404);
+  });
+
+  it('rejects an id that is not a positive integer', async () => {
+    expect((await api.delete('/api/ducks/abc')).status).toBe(400);
   });
 });
