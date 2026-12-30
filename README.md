@@ -30,6 +30,7 @@ npm run format:check
 
 Backend tests run the real app against real MySQL, because the rules that matter most depend on
 database behaviour that a mock would hide.
+[CI](.github/workflows/ci.yml) runs the same commands on every push to `main` and on pull requests.
 
 ## API
 
@@ -146,3 +147,8 @@ that list. A new country is one line of data.
   `United States of America`, `BO` and `IN` are also recognised. Anything else pays the 15% rate, so
   a misspelled country does too.
 - **Order quantity** is limited to 1,000,000, which keeps all arithmetic exact.
+
+### Left out
+
+Authentication, pagination, a store UI and stored orders are outside the exercise. The table is
+created with `CREATE TABLE IF NOT EXISTS`; a schema that has to evolve would need a migration tool.
