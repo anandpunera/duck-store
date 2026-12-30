@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, expect, it, vi } from 'vitest';
 import type { Duck } from '../../shared/catalog.ts';
@@ -9,10 +9,28 @@ const duck: Duck = { id: 7, color: 'Red', size: 'XLarge', price: 200, quantity: 
 const fetchMock = vi.fn<typeof fetch>();
 const user = userEvent.setup();
 
+/** Answers list requests with one duck, and any change with the given response. */
+function stubApi(status = 200, body: unknown = {}) {
+  fetchMock.mockImplementation(async (_url, init) =>
+    init?.method === 'GET'
+      ? Response.json([duck])
+      : new Response(status === 204 ? null : JSON.stringify(body), { status }),
+  );
+}
+
+const changesSent = () =>
+  fetchMock.mock.calls
+    .filter(([, init]) => init?.method !== 'GET')
+    .map(([url, init]) => ({
+      url,
+      method: init?.method,
+      body: init?.body && JSON.parse(String(init.body)),
+    }));
+
 beforeEach(() => {
   fetchMock.mockReset();
   vi.stubGlobal('fetch', fetchMock);
-  fetchMock.mockImplementation(async () => Response.json([duck]));
+  stubApi();
 });
 
 it('lists ducks by quantity and reverses the order on request', async () => {
@@ -36,4 +54,26 @@ it('explains a failed load and recovers on retry', async () => {
 
   expect(await screen.findByRole('cell', { name: 'XLarge' })).toBeTruthy();
   expect(screen.queryByRole('alert')).toBeNull();
+});
+
+it('adds a duck and says when it was merged', async () => {
+  stubApi(200, { duck: { ...duck, quantity: 15 }, merged: true });
+  render(<WarehousePage />);
+
+  await user.click(screen.getByRole('button', { name: 'Add duck' }));
+  const form = within(screen.getByRole('dialog'));
+  await user.selectOptions(form.getByLabelText('Color'), 'Red');
+  await user.selectOptions(form.getByLabelText('Size'), 'XLarge');
+  await user.type(form.getByLabelText('Price (USD)'), '200');
+  await user.type(form.getByLabelText('Quantity'), '5');
+  await user.click(form.getByRole('button', { name: 'Add duck' }));
+
+  expect(await screen.findByText('Added 5 to duck 7, which now has 15.')).toBeTruthy();
+  expect(changesSent()).toEqual([
+    {
+      url: '/api/ducks',
+      method: 'POST',
+      body: { color: 'Red', size: 'XLarge', price: 200, quantity: 5 },
+    },
+  ]);
 });

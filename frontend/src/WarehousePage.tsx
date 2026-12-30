@@ -1,15 +1,43 @@
 import { useState } from 'react';
+import { DuckForm } from './components/DuckForm.tsx';
 import { DuckTable } from './components/DuckTable.tsx';
-import type { SortOrder } from './duckApi.ts';
+import { duckApi, type DuckFormValues, type SortOrder } from './duckApi.ts';
 import { useDucks } from './useDucks.ts';
+
+type OpenDialog = { kind: 'add' };
 
 export function WarehousePage() {
   const [order, setOrder] = useState<SortOrder>('desc');
+  const [dialog, setDialog] = useState<OpenDialog>();
+  const [notice, setNotice] = useState('');
   const { ducks, error, reload } = useDucks(order);
+  const close = () => setDialog(undefined);
+
+  /** Reloads even after a failure, since that often means the listing is out of date. */
+  async function run(action: () => Promise<string>) {
+    try {
+      setNotice(await action());
+      close();
+    } finally {
+      void reload();
+    }
+  }
+
+  const add = (values: DuckFormValues) =>
+    run(async () => {
+      const { duck, merged } = await duckApi.add(values);
+      return merged
+        ? `Added ${values.quantity} to duck ${duck.id}, which now has ${duck.quantity}.`
+        : `Created duck ${duck.id}.`;
+    });
 
   return (
     <main>
       <h1>Duck Warehouse</h1>
+      <button type="button" className="primary" onClick={() => setDialog({ kind: 'add' })}>
+        Add duck
+      </button>
+      <p role="status">{notice}</p>
 
       {error && (
         <p role="alert">
@@ -28,6 +56,8 @@ export function WarehousePage() {
           onToggleOrder={() => setOrder(order === 'asc' ? 'desc' : 'asc')}
         />
       )}
+
+      {dialog?.kind === 'add' && <DuckForm onSave={add} onClose={close} />}
     </main>
   );
 }

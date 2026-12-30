@@ -96,3 +96,31 @@ th button.link {
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
+
+dialog {
+  width: min(24rem, calc(100vw - 2rem));
+  padding: 1.5rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: inherit;
+}
+
+dialog::backdrop {
+  background: rgb(31 41 51 / 45%);
+}
+
+dialog h2 {
+  margin: 0 0 1rem;
+}
+
+label {
+  display: grid;
+  gap: 0.25rem;
+  margin-bottom: 1rem;
+}
+
+.dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
