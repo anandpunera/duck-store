@@ -104,3 +104,17 @@ it('keeps the form open and shows why a change was refused', async () => {
   expect(await screen.findByText('Changed by someone else')).toBeTruthy();
   expect(screen.getByRole('dialog')).toBeTruthy();
 });
+
+it('deletes only after confirmation', async () => {
+  stubApi(204);
+  render(<WarehousePage />);
+
+  await user.click(await screen.findByRole('button', { name: 'Delete duck 7' }));
+  await user.click(screen.getByRole('button', { name: 'Cancel' }));
+  expect(changesSent()).toEqual([]);
+
+  await user.click(screen.getByRole('button', { name: 'Delete duck 7' }));
+  await user.click(screen.getByRole('button', { name: 'Delete' }));
+  await screen.findByText('Deleted duck 7.');
+  expect(changesSent()).toEqual([{ url: '/api/ducks/7', method: 'DELETE', body: undefined }]);
+});

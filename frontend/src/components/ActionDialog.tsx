@@ -3,14 +3,15 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 interface Props {
   title: string;
   confirmLabel: string;
+  danger?: boolean;
   /** The dialog stays open and shows the message if this rejects. */
   onConfirm: (form: FormData) => Promise<void>;
   onClose: () => void;
   children: ReactNode;
 }
 
-/** A modal that runs one async action. */
-export function ActionDialog({ title, confirmLabel, onConfirm, onClose, children }: Props) {
+/** A modal that runs one async action. Shared by the duck form and the delete prompt. */
+export function ActionDialog({ title, confirmLabel, danger, onConfirm, onClose, children }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const [busy, setBusy] = useState(false);
@@ -55,7 +56,7 @@ export function ActionDialog({ title, confirmLabel, onConfirm, onClose, children
           <button type="button" onClick={onClose} disabled={busy}>
             Cancel
           </button>
-          <button type="submit" className="primary" disabled={busy}>
+          <button type="submit" className={danger ? 'danger' : 'primary'} disabled={busy}>
             {confirmLabel}
           </button>
         </div>

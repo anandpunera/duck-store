@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import type { Duck } from '../../shared/catalog.ts';
+import { ActionDialog } from './components/ActionDialog.tsx';
 import { DuckForm } from './components/DuckForm.tsx';
 import { DuckTable } from './components/DuckTable.tsx';
 import { duckApi, type DuckFormValues, type SortOrder } from './duckApi.ts';
 import { useDucks } from './useDucks.ts';
 
-type OpenDialog = { kind: 'add' } | { kind: 'edit'; duck: Duck };
+type OpenDialog = { kind: 'add' } | { kind: 'edit' | 'delete'; duck: Duck };
 
 export function WarehousePage() {
   const [order, setOrder] = useState<SortOrder>('desc');
@@ -38,6 +39,12 @@ export function WarehousePage() {
       return `Saved duck ${duck.id}.`;
     });
 
+  const remove = (duck: Duck) =>
+    run(async () => {
+      await duckApi.delete(duck);
+      return `Deleted duck ${duck.id}.`;
+    });
+
   return (
     <main>
       <h1>Duck Warehouse</h1>
@@ -62,6 +69,7 @@ export function WarehousePage() {
           order={order}
           onToggleOrder={() => setOrder(order === 'asc' ? 'desc' : 'asc')}
           onEdit={(duck) => setDialog({ kind: 'edit', duck })}
+          onDelete={(duck) => setDialog({ kind: 'delete', duck })}
         />
       )}
 
@@ -72,6 +80,20 @@ export function WarehousePage() {
           onSave={(values) => edit(dialog.duck, values)}
           onClose={close}
         />
+      )}
+      {dialog?.kind === 'delete' && (
+        <ActionDialog
+          title={`Delete duck ${dialog.duck.id}?`}
+          confirmLabel="Delete"
+          danger
+          onConfirm={() => remove(dialog.duck)}
+          onClose={close}
+        >
+          <p>
+            The {dialog.duck.color} {dialog.duck.size} duck and its {dialog.duck.quantity} units
+            will be removed from the listing.
+          </p>
+        </ActionDialog>
       )}
     </main>
   );

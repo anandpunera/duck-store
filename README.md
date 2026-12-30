@@ -94,6 +94,7 @@ shared/catalog.ts        colors, sizes and limits, used by the API and the UI
 backend/src/warehouse/   routes → service → repository (the only place with duck SQL)
 backend/src/store/       packaging.ts and pricing.ts are pure functions; orderService.ts joins them
 backend/src/shared/      database, errors, money
+frontend/src/            one page, one form for add and edit, one dialog for form and delete prompt
 ```
 
 The store depends on the warehouse through one method, `DuckCatalog.findByVariant`.

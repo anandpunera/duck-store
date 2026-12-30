@@ -20,6 +20,7 @@ async function request<T>(path: string, method = 'GET', body?: unknown): Promise
     throw new Error(UNREACHABLE);
   });
 
+  if (response.status === 204) return undefined as T;
   const payload = await response.json().catch(() => undefined);
   if (!response.ok) throw new Error(payload?.error?.message ?? UNREACHABLE);
   return payload;
@@ -33,4 +34,6 @@ export const duckApi = {
   /** Sends the version the user was looking at, so the API can reject a stale edit. */
   edit: ({ id, version }: Duck, { price, quantity }: DuckFormValues) =>
     request<Duck>(`/${id}`, 'PATCH', { price, quantity, version }),
+
+  delete: ({ id }: Duck) => request<void>(`/${id}`, 'DELETE'),
 };

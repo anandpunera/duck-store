@@ -48,10 +48,15 @@ button:disabled {
   outline-offset: 2px;
 }
 
-.primary {
+.primary,
+.danger {
   color: #fff;
   border-color: transparent;
   background: var(--accent);
+}
+
+.danger {
+  background: var(--danger);
 }
 
 .link {
