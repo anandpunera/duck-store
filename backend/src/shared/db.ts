@@ -8,9 +8,9 @@ const LOOPBACK_HOSTS = new Set(['127.0.0.1', '::1', 'localhost']);
 /**
  * Applied to every connection, so correctness does not depend on server configuration.
  * TRADITIONAL turns out-of-range values into errors; a lenient server would silently
- * clamp them and lose stock.
+ * clamp them and lose stock. The lock timeout replaces MySQL's default of 50 seconds.
  */
-const SESSION_SETTINGS = `SET SESSION sql_mode = 'TRADITIONAL'`;
+const SESSION_SETTINGS = `SET SESSION sql_mode = 'TRADITIONAL', innodb_lock_wait_timeout = 3`;
 
 export function createPool(db: DbConfig): Pool {
   const pool = mysql.createPool({
@@ -98,3 +98,7 @@ async function runOnce<T>(
     throw error;
   }
 }
+
+/** Another transaction kept a row locked for too long, or deadlock retries ran out. */
+export const isLockContention = (error: unknown): boolean =>
+  ['ER_LOCK_WAIT_TIMEOUT', 'ER_LOCK_DEADLOCK'].includes(mysqlErrorCode(error) ?? '');

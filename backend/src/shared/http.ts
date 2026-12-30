@@ -1,6 +1,6 @@
 import type { ErrorRequestHandler, RequestHandler } from 'express';
 import { ZodError } from 'zod';
-import { isDatabaseUnavailable } from './db.ts';
+import { isDatabaseUnavailable, isLockContention } from './db.ts';
 import { AppError, notFound } from './errors.ts';
 
 function toAppError(error: unknown): AppError {
@@ -15,6 +15,9 @@ function toAppError(error: unknown): AppError {
       'DATABASE_UNAVAILABLE',
       'The database is unavailable, try again shortly',
     );
+  }
+  if (isLockContention(error)) {
+    return new AppError(503, 'BUSY', 'This record is busy, try again shortly');
   }
   // Errors raised by Express itself, such as malformed JSON or an oversized body.
   if (error instanceof Error && 'status' in error && Number(error.status) < 500) {

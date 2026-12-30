@@ -44,7 +44,7 @@ curl -X POST localhost:3000/api/ducks -H 'Content-Type: application/json' \
 
 Errors look like `{ "error": { "code", "message", "details" } }`: `400` for an invalid request,
 `404` for something that does not exist, `409` for a conflict with current data, and `503` when the
-database is unreachable.
+database is unreachable or the record is locked by someone else for more than 3 seconds.
 
 ## Structure
 
