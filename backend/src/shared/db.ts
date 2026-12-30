@@ -1,3 +1,4 @@
+import { setTimeout as sleep } from 'node:timers/promises';
 import mysql, { type Pool } from 'mysql2/promise';
 import type { DbConfig } from '../config.ts';
 
@@ -29,3 +30,19 @@ const UNAVAILABLE = new Set([
 
 export const isDatabaseUnavailable = (error: unknown): boolean =>
   UNAVAILABLE.has(mysqlErrorCode(error) ?? '');
+
+/** Retries `operation` while the database is still starting. Other errors fail at once. */
+export async function whenDatabaseIsUp<T>(
+  operation: () => Promise<T>,
+  { attempts = 30, delayMs = 1_000 } = {},
+): Promise<T> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await operation();
+    } catch (error) {
+      if (attempt >= attempts || !isDatabaseUnavailable(error)) throw error;
+      if (attempt === 1) console.log('Waiting for the database...');
+      await sleep(delayMs);
+    }
+  }
+}
