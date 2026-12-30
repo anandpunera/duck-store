@@ -1,9 +1,9 @@
 import type { RowDataPacket } from 'mysql2/promise';
 import supertest from 'supertest';
 import { afterAll, beforeAll, beforeEach } from 'vitest';
-import { createApp } from '../src/app.ts';
-import { config } from '../src/config.ts';
-import { createPool, migrate } from '../src/shared/db.ts';
+import { createApp } from '../../src/app.ts';
+import { config } from '../../src/config.ts';
+import { createPool, migrate } from '../../src/shared/db.ts';
 
 /** Runs the real app against the real test database, emptied before each test. */
 export function useTestApp() {

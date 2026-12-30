@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { choosePackaging } from '../src/store/packaging.ts';
+import { choosePackaging } from '../../src/store/packaging.ts';
 
 const POLYSTYRENE = ['PolystyreneBalls'];
 const BUBBLE_WRAP = ['BubbleWrapBags'];
