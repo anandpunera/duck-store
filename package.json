@@ -5,11 +5,18 @@
   "engines": {
     "node": ">=22.12"
   },
+  "workspaces": [
+    "backend"
+  ],
   "scripts": {
+    "dev": "npm run dev -w backend",
+    "typecheck": "npm run typecheck --workspaces",
+    "test": "npm run test --workspaces",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
   },
   "devDependencies": {
-    "prettier": "^3.10.3"
+    "prettier": "^3.10.3",
+    "typescript": "^7.1.2"
   }
 }
