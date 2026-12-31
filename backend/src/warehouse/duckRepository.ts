@@ -1,6 +1,6 @@
 import type { Pool, PoolConnection, ResultSetHeader, RowDataPacket } from 'mysql2/promise';
 import type { Color, Duck, Size } from '../../../shared/catalog.ts';
-import { inTransaction } from '../shared/db.ts';
+import { inTransaction, withConnection } from '../shared/db.ts';
 import type { DuckChanges, NewDuck, SortOrder } from './duckSchemas.ts';
 
 const SELECT_ACTIVE = `
@@ -18,33 +18,29 @@ const toDuck = ({ id, color, size, price, quantity, version }: DuckRow): Duck =>
   version,
 });
 
-async function selectById(db: Pool | PoolConnection, id: number): Promise<Duck | undefined> {
-  const [rows] = await db.execute<DuckRow[]>(`${SELECT_ACTIVE} AND id = ?`, [id]);
+async function selectById(connection: PoolConnection, id: number): Promise<Duck | undefined> {
+  const [rows] = await connection.execute<DuckRow[]>(`${SELECT_ACTIVE} AND id = ?`, [id]);
   return rows[0] && toDuck(rows[0]);
 }
 
 export class DuckRepository {
   constructor(private readonly pool: Pool) {}
 
-  async list(order: SortOrder): Promise<Duck[]> {
+  list(order: SortOrder): Promise<Duck[]> {
     const direction = order === 'asc' ? 'ASC' : 'DESC';
-    const [rows] = await this.pool.query<DuckRow[]>(
-      `${SELECT_ACTIVE} ORDER BY quantity ${direction}, id ASC`,
-    );
-    return rows.map(toDuck);
+    return this.select(`${SELECT_ACTIVE} ORDER BY quantity ${direction}, id ASC`);
   }
 
   findById(id: number): Promise<Duck | undefined> {
-    return selectById(this.pool, id);
+    return withConnection(this.pool, (connection) => selectById(connection, id));
   }
 
   /** Active ducks of one color and size, cheapest first. */
-  async findByVariant(color: Color, size: Size): Promise<Duck[]> {
-    const [rows] = await this.pool.execute<DuckRow[]>(
-      `${SELECT_ACTIVE} AND color = ? AND size = ? ORDER BY price ASC`,
-      [color, size],
-    );
-    return rows.map(toDuck);
+  findByVariant(color: Color, size: Size): Promise<Duck[]> {
+    return this.select(`${SELECT_ACTIVE} AND color = ? AND size = ? ORDER BY price ASC`, [
+      color,
+      size,
+    ]);
   }
 
   /**
@@ -92,5 +88,12 @@ export class DuckRepository {
       );
       return result.affectedRows === 1;
     });
+  }
+
+  private async select(sql: string, params: string[] = []): Promise<Duck[]> {
+    const [rows] = await withConnection(this.pool, (connection) =>
+      connection.execute<DuckRow[]>(sql, params),
+    );
+    return rows.map(toDuck);
   }
 }

@@ -41,6 +41,7 @@ const UNAVAILABLE = new Set([
   'PROTOCOL_CONNECTION_LOST',
   'ER_CON_COUNT_ERROR',
   'ER_SERVER_SHUTDOWN',
+  'WORK_TIMEOUT',
 ]);
 
 export const isDatabaseUnavailable = (error: unknown): boolean =>
@@ -62,6 +63,53 @@ export async function whenDatabaseIsUp<T>(
   }
 }
 
+/** How long a request may wait for a free connection. */
+const CONNECTION_TIMEOUT_MS = 3_000;
+/** How long its work may then take. Longer than the lock timeout, which gives a clearer error. */
+const WORK_TIMEOUT_MS = 5_000;
+
+/** Rejects with `code` if `promise` has not settled in time. Does not cancel the work itself. */
+async function within<T>(promise: Promise<T>, ms: number, code: string): Promise<T> {
+  const timer = new AbortController();
+  const timeout = sleep(ms, undefined, { signal: timer.signal }).then(() => {
+    throw Object.assign(new Error(`No result within ${ms} ms`), { code });
+  });
+  try {
+    return await Promise.race([promise, timeout]);
+  } finally {
+    timeout.catch(() => {});
+    timer.abort();
+  }
+}
+
+/**
+ * Runs `work` on one connection, with a bound on every wait. Without it, a silent database
+ * or a pool full of blocked writers would leave requests hanging instead of failing.
+ */
+export async function withConnection<T>(
+  pool: Pool,
+  work: (connection: PoolConnection) => Promise<T>,
+): Promise<T> {
+  const pending = pool.getConnection();
+  const connection = await within(pending, CONNECTION_TIMEOUT_MS, 'POOL_TIMEOUT').catch((error) => {
+    // The pool may still hand over the connection later; give it straight back.
+    pending.then(
+      (late) => late.release(),
+      () => {},
+    );
+    throw error;
+  });
+  try {
+    const result = await within(work(connection), WORK_TIMEOUT_MS, 'WORK_TIMEOUT');
+    connection.release();
+    return result;
+  } catch (error) {
+    // Closing the connection rolls back, and works even if the connection is broken.
+    connection.destroy();
+    throw error;
+  }
+}
+
 /**
  * Runs `work` in a transaction. InnoDB may pick one of several concurrent writers
  * as a deadlock victim; its work was rolled back, so running it again is safe.
@@ -73,7 +121,12 @@ export async function inTransaction<T>(
 ): Promise<T> {
   for (let attempt = 1; ; attempt++) {
     try {
-      return await runOnce(pool, work);
+      return await withConnection(pool, async (connection) => {
+        await connection.beginTransaction();
+        const result = await work(connection);
+        await connection.commit();
+        return result;
+      });
     } catch (error) {
       if (attempt >= attempts || mysqlErrorCode(error) !== 'ER_LOCK_DEADLOCK') throw error;
       await sleep(Math.random() * 20 * attempt);
@@ -81,24 +134,8 @@ export async function inTransaction<T>(
   }
 }
 
-async function runOnce<T>(
-  pool: Pool,
-  work: (connection: PoolConnection) => Promise<T>,
-): Promise<T> {
-  const connection = await pool.getConnection();
-  try {
-    await connection.beginTransaction();
-    const result = await work(connection);
-    await connection.commit();
-    connection.release();
-    return result;
-  } catch (error) {
-    // Closing the connection rolls back, and works even if the connection is broken.
-    connection.destroy();
-    throw error;
-  }
-}
-
-/** Another transaction kept a row locked for too long, or deadlock retries ran out. */
+/** Others kept a row, or every connection, occupied for too long; or deadlock retries ran out. */
 export const isLockContention = (error: unknown): boolean =>
-  ['ER_LOCK_WAIT_TIMEOUT', 'ER_LOCK_DEADLOCK'].includes(mysqlErrorCode(error) ?? '');
+  ['ER_LOCK_WAIT_TIMEOUT', 'ER_LOCK_DEADLOCK', 'POOL_TIMEOUT'].includes(
+    mysqlErrorCode(error) ?? '',
+  );
