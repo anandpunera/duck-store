@@ -12,7 +12,8 @@ export interface PricingInput {
 export interface Adjustment {
   code: string;
   description: string;
-  /** Signed: increments are positive, discounts negative. */
+  type: 'increment' | 'discount';
+  /** Signed: increments are positive, discounts negative. Either can round to zero. */
   amount: Cents;
 }
 
@@ -36,6 +37,7 @@ const bulkDiscount: PricingRule = ({ quantity, totalCost }) =>
         {
           code: 'BULK_DISCOUNT',
           description: `20% discount for more than ${BULK_THRESHOLD} units`,
+          type: 'discount',
           amount: -percentOf(totalCost, 20),
         },
       ]
@@ -45,16 +47,19 @@ const PACKAGE_ADJUSTMENTS: Record<PackageType, (totalCost: Cents) => Adjustment>
   Wood: (totalCost) => ({
     code: 'WOOD_PACKAGE',
     description: '5% increment for wood package',
+    type: 'increment',
     amount: percentOf(totalCost, 5),
   }),
   Plastic: (totalCost) => ({
     code: 'PLASTIC_PACKAGE',
     description: '10% increment for plastic package',
+    type: 'increment',
     amount: percentOf(totalCost, 10),
   }),
   Cardboard: (totalCost) => ({
     code: 'CARDBOARD_PACKAGE',
     description: '1% discount for cardboard package',
+    type: 'discount',
     amount: -percentOf(totalCost, 1),
   }),
 };
@@ -84,6 +89,7 @@ const destinationCharge: PricingRule = ({ country, totalCost }) => {
     {
       code: 'DESTINATION',
       description: `${percent}% increment for destination ${known?.name ?? country.trim()}`,
+      type: 'increment',
       amount: percentOf(totalCost, percent),
     },
   ];
@@ -91,26 +97,34 @@ const destinationCharge: PricingRule = ({ country, totalCost }) => {
 
 const SHIPPING_CHARGES: Record<ShippingMode, (quantity: number) => Adjustment[]> = {
   Sea: () => [
-    { code: 'SEA_SHIPPING', description: 'Flat charge for sea shipment', amount: toCents(400) },
+    {
+      code: 'SEA_SHIPPING',
+      description: 'Flat charge for sea shipment',
+      type: 'increment',
+      amount: toCents(400),
+    },
   ],
   Land: (quantity) => [
     {
       code: 'LAND_SHIPPING',
       description: '10 USD per unit for land shipment',
+      type: 'increment',
       amount: quantity * toCents(10),
     },
   ],
   Air: (quantity) => {
     const charge = quantity * toCents(30);
-    const shipping = {
+    const shipping: Adjustment = {
       code: 'AIR_SHIPPING',
       description: '30 USD per unit for air shipment',
+      type: 'increment',
       amount: charge,
     };
     if (quantity <= AIR_REDUCTION_THRESHOLD) return [shipping];
-    const reduction = {
+    const reduction: Adjustment = {
       code: 'AIR_VOLUME_DISCOUNT',
       description: `15% off the air charge for more than ${AIR_REDUCTION_THRESHOLD} units`,
+      type: 'discount',
       amount: -percentOf(charge, 15),
     };
     return [shipping, reduction];

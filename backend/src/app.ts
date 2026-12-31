@@ -1,5 +1,6 @@
 import express from 'express';
 import type { Pool } from 'mysql2/promise';
+import { withConnection } from './shared/db.ts';
 import { errorHandler, unknownRoute } from './shared/http.ts';
 import { orderRoutes } from './store/orderRoutes.ts';
 import { OrderService } from './store/orderService.ts';
@@ -15,7 +16,7 @@ export function createApp(pool: Pool) {
   app.use(express.json({ limit: '10kb' }));
 
   app.get('/api/health', async (_req, res) => {
-    await pool.query('SELECT 1');
+    await withConnection(pool, (connection) => connection.query('SELECT 1'));
     res.json({ status: 'ok' });
   });
   app.use('/api/ducks', duckRoutes(new DuckService(ducks)));

@@ -89,7 +89,8 @@ The second call returns:
 
 Errors look like `{ "error": { "code", "message", "details" } }`: `400` for an invalid request,
 `404` for something that does not exist, `409` for a conflict with current data, and `503` when the
-database is unreachable or the record is locked by someone else for more than 3 seconds.
+database is unreachable or too busy: a record stays locked, or every connection stays taken, for
+more than 3 seconds, or the database goes silent for 5.
 
 ## Structure
 
@@ -116,6 +117,9 @@ that list. A new country is one line of data.
   "active", and adding is a single `INSERT … ON DUPLICATE KEY UPDATE`. This holds for any number of
   simultaneous requests or API processes. Transactions chosen as deadlock victims are retried.
   One visible side effect: MySQL uses up an id on every merge, so ids are stable but have gaps.
+- **Every database wait is bounded.** A request gives up its wait for a connection after 3 seconds
+  and its work after 5, so a hung database or a pile-up on one record gives a prompt `503`. The
+  trade-off: while many writers queue for one locked record, unrelated requests can get `503` too.
 - **Adding is not idempotent.** Sending the same add twice adds the quantity twice, because that is
   what merging means. A client that times out should check the listing before it tries again.
 - **Quantity** must be at least 1 when adding.
