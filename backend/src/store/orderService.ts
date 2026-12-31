@@ -52,9 +52,9 @@ export class OrderService {
   }
 }
 
-const toBreakdownLine = ({ code, description, amount }: Adjustment) => ({
+const toBreakdownLine = ({ code, description, type, amount }: Adjustment) => ({
   code,
   description,
-  type: amount < 0 ? 'discount' : 'increment',
+  type,
   amount: toDollars(amount),
 });

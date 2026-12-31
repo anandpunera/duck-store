@@ -91,3 +91,57 @@ it.each([
 ])('rejects %s', async (_case, override) => {
   expect((await placeOrder(override)).status).toBe(400);
 });
+
+/** Totals worked out by hand from the exercise, not copied from the program's output. */
+describe('totals to the cent, through the API', () => {
+  it.each([
+    // 20000 + 5% + 15% + 100 × 10; 100 units earn no bulk discount.
+    ['XLarge', 200, 100, 'France', 'Land', 25_000],
+    // 2018.99 - 403.80 - 20.19 + 262.47 + 101 × 30
+    ['Medium', 19.99, 101, 'Bolivia', 'Air', 4_887.47],
+    // 1000 - 200 + 100 + 180 + 30000; 1000 units earn no air reduction.
+    ['Small', 1, 1000, 'USA', 'Air', 31_080],
+    // 330.33 - 66.07 + 33.03 + 62.76 + 30030 - 4504.50
+    ['XSmall', 0.33, 1001, 'India', 'Air', 25_885.55],
+    // 199.90 + 10.00 + 37.98 + 400
+    ['Large', 19.99, 10, 'India', 'Sea', 647.88],
+  ])(
+    '%s at %d × %d to %s by %s costs %d',
+    async (size, price, quantity, country, shippingMode, total) => {
+      await api.post('/api/ducks').send({ color: 'Red', size, price, quantity });
+      const { body } = await placeOrder({ size, quantity, country, shippingMode });
+
+      expect(body.total).toBe(total);
+      const cents = (dollars: number) => Math.round(dollars * 100);
+      const lines = body.breakdown.map(({ amount }: { amount: number }) => cents(amount));
+      expect(lines.reduce((sum: number, line: number) => sum + line, cents(body.totalCost))).toBe(
+        cents(total),
+      );
+    },
+  );
+
+  it('still calls a discount a discount when it rounds to nothing', async () => {
+    await api.post('/api/ducks').send({ color: 'Red', size: 'Medium', price: 0.01, quantity: 1 });
+    const { body } = await placeOrder({ size: 'Medium', quantity: 1 });
+
+    expect(body.breakdown[0]).toMatchObject({
+      code: 'CARDBOARD_PACKAGE',
+      type: 'discount',
+      amount: 0,
+    });
+  });
+});
+
+it('quotes a price that existed while the warehouse is being edited', async () => {
+  const { id } = await stock(10, 1000);
+  const quotes = Array.from({ length: 40 }, () => placeOrder());
+  const edits = [20, 30, 10, 20].map((price) => api.patch(`/api/ducks/${id}`).send({ price }));
+  const responses = await Promise.all(quotes);
+  await Promise.all(edits);
+
+  for (const { status, body } of responses) {
+    expect(status).toBe(200);
+    expect([10, 20, 30]).toContain(body.unitPrice);
+    expect(body.totalCost).toBe(body.unitPrice * 10);
+  }
+});
